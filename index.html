@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>For You 💌</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=DM+Sans:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --deep: #0d0d1a;
+    --mid: #1a1a35;
+    --pink: #ff6b8a;
+    --pink-dark: #e0475f;
+    --lavender: #9b8ec4;
+    --gold: #f0c97a;
+    --cream: #fdf6ee;
+  }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--deep);
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    color: white;
+    cursor: default;
+  }
+
+  /* ── STARFIELD ── */
+  #stars-canvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── NEBULA GLOW BLOBS ── */
+  .blob {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(90px);
+    opacity: 0.18;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .blob-1 { width: 480px; height: 480px; background: #6c3fff; top: -100px; left: -120px; }
+  .blob-2 { width: 360px; height: 360px; background: #ff4f80; bottom: -80px; right: -80px; }
+  .blob-3 { width: 280px; height: 280px; background: #3fc8ff; bottom: 60px; left: 60px; opacity: 0.12; }
+
+  /* ── SCENE ── */
+  .scene {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+  }
+
+  /* ── PROMPT TEXT ── */
+  .prompt {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 17px;
+    color: rgba(255,255,255,0.55);
+    letter-spacing: 0.04em;
+    animation: pulse-text 2.8s ease-in-out infinite;
+  }
+  @keyframes pulse-text {
+    0%, 100% { opacity: 0.55; }
+    50%       { opacity: 0.85; }
+  }
+
+  /* ── ENVELOPE WRAPPER ── */
+  .envelope-wrap {
+    position: relative;
+    width: 220px;
+    height: 150px;
+    filter: drop-shadow(0 12px 40px rgba(255,107,138,0.35));
+    transition: filter 0.4s;
+  }
+  .envelope-wrap:hover {
+    filter: drop-shadow(0 16px 55px rgba(255,107,138,0.6));
+  }
+
+  .envelope {
+    width: 220px;
+    height: 150px;
+    background: linear-gradient(160deg, #ff6b8a 0%, #e0475f 100%);
+    border-radius: 10px;
+    cursor: pointer;
+    position: relative;
+    overflow: visible;
+    transition: transform 0.3s cubic-bezier(.34,1.56,.64,1);
+  }
+  .envelope:hover { transform: scale(1.06) translateY(-4px); }
+
+  /* bottom triangle inside envelope */
+  .env-bottom {
+    position: absolute;
+    bottom: 0; left: 0;
+    width: 0; height: 0;
+    border-left: 110px solid transparent;
+    border-right: 110px solid transparent;
+    border-bottom: 80px solid rgba(0,0,0,0.12);
+    pointer-events: none;
+  }
+  /* side triangles */
+  .env-left {
+    position: absolute;
+    top: 0; left: 0;
+    width: 0; height: 0;
+    border-top: 75px solid transparent;
+    border-bottom: 75px solid transparent;
+    border-left: 110px solid rgba(0,0,0,0.08);
+    pointer-events: none;
+  }
+  .env-right {
+    position: absolute;
+    top: 0; right: 0;
+    width: 0; height: 0;
+    border-top: 75px solid transparent;
+    border-bottom: 75px solid transparent;
+    border-right: 110px solid rgba(0,0,0,0.08);
+    pointer-events: none;
+  }
+
+  /* flap — closed: downward triangle sitting over top of envelope */
+  .flap {
+    position: absolute;
+    top: 0; left: 0;
+    width: 0; height: 0;
+    border-left: 110px solid transparent;
+    border-right: 110px solid transparent;
+    border-top: 75px solid #c93858;
+    transform-origin: top center;
+    transition: transform 0.55s cubic-bezier(.4,0,.2,1);
+    z-index: 4;
+  }
+  .flap.opened {
+    transform: rotateX(180deg);
+  }
+
+  /* ── LETTER ── */
+  .letter {
+    position: fixed;
+    width: min(360px, 92vw);
+    max-height: 85vh;
+    background: var(--cream);
+    color: #2c2020;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%) scale(0) rotate(-3deg);
+    border-radius: 14px;
+    padding: 32px 28px 28px;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.08);
+    transition: transform 0.55s cubic-bezier(.34,1.45,.64,1);
+    overflow-y: auto;
+    z-index: 100;
+    scrollbar-width: thin;
+    scrollbar-color: #ddc3c3 transparent;
+  }
+  .letter.open {
+    transform: translate(-50%, -50%) scale(1) rotate(0deg);
+  }
+
+  /* decorative top rule on letter */
+  .letter-rule {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .letter-rule span { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, #e8c4c4, transparent); }
+  .letter-rule i { font-size: 14px; font-style: normal; color: #c07b7b; }
+
+  /* corner flourishes */
+  .letter::before, .letter::after {
+    content: '✦';
+    position: absolute;
+    font-size: 11px;
+    color: #e0baba;
+  }
+  .letter::before { top: 14px; left: 16px; }
+  .letter::after  { top: 14px; right: 16px; }
+
+  .letter h1 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 24px;
+    font-weight: 600;
+    margin-bottom: 14px;
+    color: #1e1530;
+    line-height: 1.2;
+  }
+
+  .letter p {
+    font-size: 13.5px;
+    line-height: 1.75;
+    color: #3d2c2c;
+    margin-bottom: 12px;
+  }
+
+  .letter .sign {
+    font-family: 'Cormorant Garamond', serif;
+    font-style: italic;
+    font-size: 15px;
+    color: #7a4f6d;
+    margin-top: 6px;
+  }
+
+  /* dotted border accent */
+  .letter-border {
+    border: 1.5px dashed #e8d0d0;
+    border-radius: px;
+    padding: 14px;
+    margin-top: 6px;
+    position: relative;
+  }
+
+  /* postmark stamp */
+  .stamp {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 65px; height: 65px;
+    border: 2px dashed #d4a0b0;
+    border-radius: 4px;
+    background: #fff5f5;
+    font-size: 9px;
+    color: #c07b7b;
+    line-height: 1.3;
+    text-align: center;
+    transform: rotate(8deg);
+    font-family: 'Cormorant Garamond', serif;
+    float: right;
+    margin: 0 0 10px 12px;
+  }
+  .stamp span { font-size: 18px; display: block; }
+
+  /* close button */
+  .close-btn {
+    position: absolute;
+    top: 10px; right: 10px;
+    background: none; border: none;
+    color: #b08080; cursor: pointer;
+    font-size: 18px; line-height: 1;
+    padding: 4px 6px;
+    border-radius: 50%;
+    transition: background 0.2s, color 0.2s;
+    display: none;
+  }
+  .letter.open .close-btn { display: block; }
+  .close-btn:hover { background: #f0d8d8; color: #7a3a3a; }
+
+  /* heart button */
+  .btn {
+    margin-top: 16px;
+    padding: 10px 20px;
+    border: none;
+    background: linear-gradient(135deg, #9b8ec4, #c87aaa);
+    color: white;
+    border-radius: 30px;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 13px;
+    letter-spacing: 0.03em;
+    box-shadow: 0 4px 18px rgba(155,142,196,0.45);
+    transition: transform 0.2s, box-shadow 0.2s;
+    display: block;
+    width: 100%;
+  }
+  .btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(155,142,196,0.6);
+  }
+  .btn:active { transform: translateY(0); }
+
+  /* ── HEARTS ── */
+  .heart {
+    position: fixed;
+    font-size: 20px;
+    pointer-events: none;
+    animation: float-up 4s ease-out forwards;
+    z-index: 200;
+  }
+  @keyframes float-up {
+    0%   { transform: translateY(0) scale(0.5) rotate(0deg); opacity: 0; }
+    15%  { opacity: 1; transform: translateY(-8vh) scale(1) rotate(-8deg); }
+    60%  { opacity: 0.8; }
+    100% { transform: translateY(-90vh) scale(0.6) rotate(20deg); opacity: 0; }
+  }
+
+  /* ── OVERLAY backdrop ── */
+  .overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.45);
+    backdrop-filter: blur(3px);
+    z-index: 99;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.45s;
+  }
+  .overlay.visible { opacity: 1; pointer-events: all; }
+</style>
+</head>
+<body>
+
+<!-- Nebula blobs -->
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+<div class="blob blob-3"></div>
+
+<!-- Star canvas -->
+<canvas id="stars-canvas"></canvas>
+
+<!-- Backdrop overlay -->
+<div class="overlay" id="overlay" onclick="closeLetter()"></div>
+
+<!-- Scene -->
+<div class="scene">
+  <div class="envelope-wrap">
+    <div class="envelope" onclick="openLetter()">
+      <div class="flap" id="flap"></div>
+      <div class="env-left"></div>
+      <div class="env-right"></div>
+      <div class="env-bottom"></div>
+    </div>
+
+  </div>
+  <p class="prompt">Click to earn 1k php!!! ✉️</p>
+</div>
+
+<!-- Letter -->
+<div class="letter" id="letter">
+  <button class="close-btn" onclick="closeLetter()">✕</button>
+
+  <div class="letter-rule">
+    <span></span><i>✦ ✦ ✦</i><span></span>
+  </div>
+
+  <h1>Hey Regine the Genie,</h1>
+
+  <div class="letter-border">
+    <div class="stamp"><span>Made</span>WithRacism</div>
+
+    <p>
+      Yo brah, sorry sa late letter mybadd, ambilis matapos ng sy noh pero buti may grade 12 pa
+    </p>
+
+    <p>
+      I'll say thank you for being my friend, and congrats sa recignition kanina,
+      I hope na we can make more memories sa G12 (like for example pautangin moko 500👀)
+      HAHAHAAH JOKE
+    </p>
+
+    <p>
+      And also I wish the best for you next school year sana with high parin tayo or maybe with highest na HAHAHA
+    </p>
+
+    <p>Thats all Stay goated, and take care always.</p>
+  </div>
+
+  <p class="sign">— From POLRES <sup>etlog</sup></p>
+
+  <button class="btn" onclick="showHearts()">Send some money (pls)</button>
+</div>
+
+<script>
+  /* ── STAR FIELD ── */
+  const canvas = document.getElementById('stars-canvas');
+  const ctx = canvas.getContext('2d');
+  let stars = [];
+
+  function resizeCanvas() {
+    canvas.width  = window.innerWidth;
+    canvas.height = window.innerHeight;
+    initStars();
+  }
+
+  function initStars() {
+    stars = [];
+    const count = Math.floor((canvas.width * canvas.height) / 5000);
+    for (let i = 0; i < count; i++) {
+      stars.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: Math.random() * 1.4 + 0.2,
+        alpha: Math.random() * 0.7 + 0.2,
+        speed: Math.random() * 0.004 + 0.002,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  function drawStars(ts) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    stars.forEach(s => {
+      const a = s.alpha * (0.6 + 0.4 * Math.sin(ts * s.speed + s.phase));
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${a})`;
+      ctx.fill();
+    });
+    requestAnimationFrame(drawStars);
+  }
+
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+  requestAnimationFrame(drawStars);
+
+  /* ── OPEN / CLOSE ── */
+  function openLetter() {
+    document.getElementById('flap').classList.add('opened');
+    setTimeout(() => {
+      document.getElementById('letter').classList.add('open');
+      document.getElementById('overlay').classList.add('visible');
+    }, 600);
+  }
+
+  function closeLetter() {
+    document.getElementById('flap').classList.remove('opened');
+    document.getElementById('letter').classList.remove('open');
+    document.getElementById('overlay').classList.remove('visible');
+  }
+
+  /* ── HEARTS ── */
+  const heartEmojis = ['💖','💗','💓','✨','🌸','💕','⭐','💝'];
+
+  function showHearts() {
+    for (let i = 0; i < 28; i++) {
+      setTimeout(() => {
+        const h = document.createElement('div');
+        h.className = 'heart';
+        h.textContent = heartEmojis[Math.floor(Math.random() * heartEmojis.length)];
+        h.style.left = (10 + Math.random() * 80) + 'vw';
+        h.style.bottom = '0';
+        h.style.fontSize = (14 + Math.random() * 16) + 'px';
+        h.style.animationDuration = (2.5 + Math.random() * 2.5) + 's';
+        document.body.appendChild(h);
+        setTimeout(() => h.remove(), 5500);
+      }, i * 80);
+    }
+  }
+</script>
+</body>
+</html>
